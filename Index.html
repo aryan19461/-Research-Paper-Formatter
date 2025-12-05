@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Academic Architect | Research Formatter</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    
+    <script src="https://unpkg.com/docx@7.1.0/build/index.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    
+    <style>
+        :root {
+            --primary-color: #2c3e50; 
+            --accent-color: #3498db; 
+            --bg-color: #f8f9fa; 
+            --sidebar-width: 550px; 
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            height: 100vh;
+            overflow: hidden;
+            margin: 0;
+        }
+
+        /* --- SIDEBAR STYLING --- */
+        .editor-sidebar {
+            width: var(--sidebar-width);
+            height: 100vh;
+            background: #ffffff;
+            position: fixed;
+            left: 0;
+            top: 0;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 4px 0 20px rgba(0,0,0,0.1); 
+            z-index: 100;
+        }
+
+        .sidebar-header {
+            padding: 25px 30px;
+            background: var(--primary-color);
+            color: white;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 30px; 
+            scrollbar-width: thin;
+        }
+
+        .sidebar-footer {
+            padding: 20px 30px;
+            background: white;
+            border-top: 1px solid #eee;
+            box-shadow: 0 -5px 15px rgba(0,0,0,0.03);
+            display: flex; /* Added for button layout */
+            gap: 10px;    /* Added for button layout */
+        }
+
+        /* Form Elements */
+        .form-group { margin-bottom: 25px; position: relative; } 
+        .form-label { font-weight: 700; font-size: 0.9rem; color: #333; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+        
+        .form-control {
+            border: 1px solid #dee2e6; 
+            border-radius: 6px;
+            padding: 10px 12px;
+            font-size: 0.95rem;
+            transition: border-color 0.3s, box-shadow 0.3s;
+            background-color: #ffffff;
+        }
+
+        .form-control:focus {
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.15);
+        }
+
+        /* Tip Cards */
+        .tip-card {
+            font-size: 0.8rem;
+            background: #eef7fd;
+            border-left: 4px solid var(--accent-color);
+            padding: 10px 15px;
+            margin-top: 8px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .tip-card.warning { background: #fdf5e8; border-left-color: #e67e22; color: #c0392b; }
+
+        /* Author List Styling */
+        .author-group { 
+            border: 1px solid #e0e0e0; 
+            border-radius: 8px; 
+            padding: 20px; 
+            margin-bottom: 15px; 
+            background: #fcfcfc;
+            position: relative;
+        }
+        .remove-author {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            color: #e74c3c;
+            cursor: pointer;
+            border: none;
+            background: transparent;
+            font-size: 1.3rem;
+            padding: 0;
+            transition: color 0.2s;
+        }
+        .remove-author:hover { color: #c0392b; }
+
+        /* --- PREVIEW AREA --- */
+        .preview-container {
+            margin-left: var(--sidebar-width);
+            height: 100vh;
+            overflow-y: auto;
+            padding: 50px; 
+            background-image: radial-gradient(#dfe6e9 1px, transparent 1px);
+            background-size: 25px 25px; 
+            display: flex;
+            justify-content: center;
+        }
+
+        .paper-sheet {
+            background: white;
+            width: 210mm; 
+            min-height: 297mm; 
+            padding: 25mm;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.2); 
+            font-family: 'Times New Roman', Times, serif;
+            color: #000;
+            margin-bottom: 50px;
+            transition: width 0.3s;
+        }
+
+        /* IEEE Specifics */
+        .ieee-format {
+            column-count: 2;
+            column-gap: 6mm;
+            text-align: justify;
+            font-size: 10pt;
+            line-height: 1.1;
+        }
+        .ieee-format h1 { column-span: all; text-align: center; font-size: 24pt; margin-bottom: 5px; line-height: 1; }
+        .ieee-format .author-names { column-span: all; text-align: center; font-size: 11pt; margin-bottom: 5px; }
+        .ieee-format .author-affiliations { column-span: all; text-align: center; font-size: 9pt; color: #555; margin-bottom: 20px;}
+        .ieee-format h3 { font-size: 10pt; text-transform: uppercase; margin-top: 15px; margin-bottom: 5px; color: #000; letter-spacing: 0.5px; border-bottom: 1px solid #ddd; padding-bottom: 2px;}
+        .ieee-format .abstract-box { column-span: all; margin-bottom: 25px; padding: 0 10mm; font-style: italic; font-weight: bold; }
+        
+        /* Springer Specifics */
+        .springer-format { font-size: 11pt; line-height: 1.5; text-align: left; }
+        .springer-format h1 { font-size: 22pt; margin-bottom: 5px; }
+        .springer-format .author-names { text-align: left; font-size: 13pt; margin-bottom: 5px; }
+        .springer-format .author-affiliations { text-align: left; font-size: 10pt; color: #555; margin-bottom: 20px;}
+        .springer-format h3 { font-size: 14pt; margin-top: 25px; margin-bottom: 10px; color: #333; }
+        .springer-format .abstract-box { background: #f9f9f9; padding: 15px; border-left: 4px solid #333; margin-bottom: 30px; }
+
+        /* Download Buttons */
+        .btn-download-docx {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+            border: none;
+            padding: 15px;
+            border-radius: 10px;
+            font-weight: 600;
+            flex: 1;
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .btn-download-docx:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(52, 152, 219, 0.4); color: white;}
+
+        .btn-export-pdf {
+            background: #e74c3c; /* Red for PDF */
+            color: white;
+            border: none;
+            padding: 15px;
+            border-radius: 10px;
+            font-weight: 600;
+            flex: 1;
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .btn-export-pdf:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(231, 76, 60, 0.4); color: white;}
+
+
+        /* Print/PDF Specific Styles */
+        @media print {
+            .editor-sidebar, .sidebar-footer, .preview-container::before {
+                display: none !important; /* Hide UI elements */
+            }
+            body {
+                overflow: visible !important;
+                background-color: white !important;
+            }
+            .paper-sheet {
+                margin: 0;
+                box-shadow: none !important;
+                width: 100% !important;
+                min-height: auto !important;
+                padding: 0 !important;
+            }
+        }
+        /* Responsive Fix for small screens */
+        @media (max-width: 900px) {
+            .editor-sidebar { width: 100%; height: 50vh; position: relative; }
+            .preview-container { margin-left: 0; height: auto; }
+            .paper-sheet { width: 100%; padding: 10mm; }
+            body { overflow: auto; }
+            .sidebar-footer { flex-direction: column; }
+        }
+    </style>
+</head>
+<body onload="updatePreview()">
+
+<aside class="editor-sidebar">
+    <div class="sidebar-header">
+        <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-journal-check fs-4"></i>
+            <h5 class="m-0 fw-bold">Academic Architect</h5>
+        </div>
+        <small class="text-white-50">High-Fidelity Research Formatter</small>
+    </div>
+
+    <div class="sidebar-content">
+        <div class="form-group">
+            <label class="form-label">Publication Format</label>
+            <select id="formatSelect" class="form-select form-control" onchange="updatePreview()">
+                <option value="IEEE">IEEE Transactions (2-Column)</option>
+                <option value="Springer">Springer / Elsevier (Standard)</option>
+            </select>
+        </div>
+
+        <hr class="border-secondary opacity-10 my-4">
+        
+        <h6 class="text-muted mt-4 mb-3 border-bottom pb-2"><i class="bi bi-people-fill"></i> Authors & Affiliations</h6>
+        <div id="authorInputs">
+            </div>
+
+        <div class="d-flex justify-content-between gap-3 mb-4">
+            <button type="button" class="btn btn-sm btn-success w-50" onclick="addAuthorField()">
+                <i class="bi bi-person-plus-fill"></i> Add Author
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-danger w-50" onclick="removeSpecificAuthor(authorCount)">
+                <i class="bi bi-person-dash-fill"></i> Remove Last
+            </button>
+        </div>
+
+        <hr class="border-secondary opacity-10 my-4">
+
+        <h6 class="text-muted mt-4 mb-3 border-bottom pb-2"><i class="bi bi-file-earmark-text-fill"></i> Paper Metadata</h6>
+        <div class="form-group">
+            <label class="form-label">Research Title</label>
+            <input type="text" id="title" class="form-control" placeholder="E.g., Deep Learning in IoT Security" oninput="updatePreview()">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Abstract</label>
+            <textarea id="abstract" class="form-control" rows="5" placeholder="Summarize your research..." oninput="updatePreview()"></textarea>
+            <div id="abstractTip" class="tip-card">
+                <i class="bi bi-info-circle-fill"></i>
+                <span>Word count: 0 (Recommended: 150-250)</span>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Keywords</label>
+            <input type="text" id="keywords" class="form-control" placeholder="Comma separated keywords" oninput="updatePreview()">
+        </div>
+
+        <h6 class="text-muted mt-4 mb-3 border-bottom pb-2"><i class="bi bi-body-text"></i> Body Content</h6>
+
+        <div class="form-group"><label class="form-label">1. Introduction</label><textarea id="intro" class="form-control" rows="4" oninput="updatePreview()"></textarea></div>
+        <div class="form-group"><label class="form-label">2. Literature Review</label><textarea id="litReview" class="form-control" rows="4" oninput="updatePreview()"></textarea></div>
+        <div class="form-group"><label class="form-label">3. Methodology</label><textarea id="method" class="form-control" rows="4" oninput="updatePreview()"></textarea></div>
+        <div class="form-group"><label class="form-label">4. Results & Discussion</label><textarea id="results" class="form-control" rows="4" oninput="updatePreview()"></textarea></div>
+        <div class="form-group"><label class="form-label">5. Conclusion</label><textarea id="conclusion" class="form-control" rows="3" oninput="updatePreview()"></textarea></div>
+
+        <div class="form-group">
+            <label class="form-label">References</label>
+            <textarea id="references" class="form-control" rows="4" placeholder="Paste formatted references here. Each reference on a new line." oninput="updatePreview()"></textarea>
+            <div class="tip-card">
+                <i class="bi bi-list-ol"></i>
+                <span>References will be auto-numbered in the final Word file.</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="sidebar-footer">
+        <button type="button" class="btn btn-download-docx" onclick="generateWordDoc()">
+            <i class="bi bi-file-earmark-word-fill"></i> Download DOCX
+        </button>
+        <button type="button" class="btn btn-export-pdf" onclick="exportToPdf()">
+            <i class="bi bi-file-earmark-pdf-fill"></i> Export PDF
+        </button>
+    </div>
+</aside>
+
+<main class="preview-container">
+    <div id="paperPreview" class="paper-sheet ieee-format">
+        <h1 id="prev-title">Paper Title Goes Here</h1>
+        <div id="prev-author-names" class="author-names"></div>
+        <div id="prev-author-affiliations" class="author-affiliations"></div>
+        <div class="abstract-box">
+            <span id="abs-label">Abstract—</span>
+            <span id="prev-abstract">Start typing in the sidebar to see your content appear here formatted in real-time.</span>
+            <br><br>
+            <span id="key-label">Keywords—</span>
+            <span id="prev-keywords">Research, Tech, Innovation</span>
+        </div>
+        <div id="prev-body"></div>
+    </div>
+</main>
+
+<script>
+    let authorCount = 0;
+    const initialAuthors = [
+        { name: "A. B. Surname", aff: "Dept. of Research, University of Science" },
+        { name: "C. D. Writer", aff: "Dept. of Engineering, Tech Institute" }
+    ];
+
+    // --- 1. Author Management Logic ---
+
+    function createAuthorHTML(index, defaultName = '', defaultAff = '') {
+        const id = index + 1;
+        return `
+            <div class="author-group" id="authorGroup${id}">
+                <label class="form-label">Author ${id}</label>
+                ${index > 0 ? `<button type="button" class="remove-author" onclick="removeSpecificAuthor(${id})"><i class="bi bi-x-circle-fill"></i></button>` : ''}
+                <input type="text" id="authorName${id}" class="form-control mb-2" placeholder="Full Name" oninput="updatePreview()" value="${defaultName}">
+                <input type="text" id="authorAffiliation${id}" class="form-control" placeholder="Affiliation (Dept., Univ., City)" oninput="updatePreview()" value="${defaultAff}">
+            </div>
+        `;
+    }
+
+    function addAuthorField() {
+        authorCount++;
+        const authorInputs = document.getElementById('authorInputs');
+        authorInputs.insertAdjacentHTML('beforeend', createAuthorHTML(authorCount - 1));
+        reindexAuthors();
+        updatePreview();
+    }
+
+    function removeSpecificAuthor(id) {
+        if (authorCount > 1) {
+            const group = document.getElementById(`authorGroup${id}`);
+            if (group) {
+                group.remove();
+                authorCount--;
+                reindexAuthors();
+                updatePreview();
+            }
+        }
+    }
+
+    function reindexAuthors() {
+        const authorInputs = document.getElementById('authorInputs');
+        const groups = authorInputs.querySelectorAll('.author-group');
+        authorCount = 0;
+
+        groups.forEach((group, index) => {
+            authorCount++;
+            const newId = authorCount;
+            
+            // Re-map IDs and labels
+            group.id = `authorGroup${newId}`;
+            group.querySelector('.form-label').innerText = `Author ${newId}`;
+            group.querySelector(`[id^="authorName"]`).id = `authorName${newId}`;
+            group.querySelector(`[id^="authorAffiliation"]`).id = `authorAffiliation${newId}`;
+            
+            // Update/Manage Remove Button
+            let removeBtn = group.querySelector('.remove-author');
+            if (index === 0) {
+                if (removeBtn) removeBtn.remove(); 
+            } else {
+                if (!removeBtn) {
+                     group.insertAdjacentHTML('afterbegin', `<button type="button" class="remove-author" onclick="removeSpecificAuthor(${newId})"><i class="bi bi-x-circle-fill"></i></button>`);
+                } else {
+                    removeBtn.setAttribute('onclick', `removeSpecificAuthor(${newId})`);
+                }
+            }
+        });
+    }
+
+    // Initialize with default authors
+    initialAuthors.forEach(auth => {
+        const authorInputs = document.getElementById('authorInputs');
+        authorInputs.insertAdjacentHTML('beforeend', createAuthorHTML(authorCount, auth.name, auth.aff));
+        authorCount++;
+    });
+    reindexAuthors();
+
+    // --- 2. Data Retrieval and Live Preview ---
+    function getAuthorData() {
+        const authors = [];
+        for (let i = 1; i <= authorCount; i++) {
+            const name = document.getElementById(`authorName${i}`)?.value.trim() || '';
+            const aff = document.getElementById(`authorAffiliation${i}`)?.value.trim() || '';
+            if (name) {
+                authors.push({ name, aff });
+            }
+        }
+        return authors;
+    }
+
+    function updatePreview() {
+        const format = document.getElementById('formatSelect').value;
+        const preview = document.getElementById('paperPreview');
+        const isIEEE = format === 'IEEE';
+        const authors = getAuthorData();
+
+        preview.className = isIEEE ? 'paper-sheet ieee-format' : 'paper-sheet springer-format';
+
+        // Title, Abstract, Keywords
+        const title = document.getElementById('title').value || "Paper Title";
+        const abstract = document.getElementById('abstract').value || "Abstract content...";
+        document.getElementById('prev-title').innerText = title;
+        document.getElementById('prev-abstract').innerText = abstract;
+        document.getElementById('prev-keywords').innerText = document.getElementById('keywords').value || "Keywords...";
+
+        document.getElementById('abs-label').innerHTML = isIEEE ? "<strong>Abstract—</strong>" : "<strong>Abstract:</strong>";
+        document.getElementById('key-label').innerHTML = isIEEE ? "<strong>Keywords—</strong>" : "<strong>Keywords:</strong>";
+
+        // Word Count Tip
+        const abstractInput = document.getElementById('abstract').value;
+        const wordCount = abstractInput.trim() === "" ? 0 : abstractInput.trim().split(/\s+/).length;
+        const tipCard = document.getElementById('abstractTip');
+        const tipText = tipCard.querySelector('span');
+        
+        tipText.innerText = `Word count: ${wordCount} (Recommended: 150-250)`;
+        tipCard.classList.toggle('warning', wordCount > 250);
+        tipCard.querySelector('i').className = wordCount > 250 ? "bi bi-exclamation-triangle-fill" : "bi bi-info-circle-fill";
+
+        // --- Author Block Update ---
+        const nameDiv = document.getElementById('prev-author-names');
+        const affDiv = document.getElementById('prev-author-affiliations');
+        
+        if (authors.length === 0) {
+            nameDiv.innerHTML = "";
+            affDiv.innerHTML = "";
+        } else if (isIEEE) {
+            const names = authors.map(a => a.name).join(' &nbsp;&nbsp;&nbsp; ');
+            const uniqueAffiliations = [...new Set(authors.map(a => a.aff))].join(' | '); 
+            
+            nameDiv.innerHTML = names;
+            affDiv.innerHTML = `<span style="font-style: italic;">${uniqueAffiliations}</span>`;
+            
+        } else {
+            let nameHTML = authors.map(a => `<strong>${a.name}</strong>`).join('<br>');
+            
+            let affHTML = authors.map((a) => {
+                const uniqueAffs = [...new Set(authors.map(a => a.aff))];
+                const affIndex = uniqueAffs.findIndex(ua => ua === a.aff) + 1;
+                return `<sup>${affIndex}</sup> ${a.aff}`;
+            }).join('<br>');
+
+            nameDiv.innerHTML = nameHTML;
+            affDiv.innerHTML = affHTML;
+        }
+
+        // Body Content
+        const sections = [
+            { t: "1. Introduction", c: document.getElementById('intro').value },
+            { t: "2. Literature Review", c: document.getElementById('litReview').value },
+            { t: "3. Methodology", c: document.getElementById('method').value },
+            { t: "4. Results", c: document.getElementById('results').value },
+            { t: "5. Conclusion", c: document.getElementById('conclusion').value },
+            { t: "References", c: document.getElementById('references').value }
+        ];
+
+        let html = "";
+        sections.forEach(sec => {
+            if(sec.c && sec.c.trim() !== "") {
+                html += `<h3>${sec.t}</h3><p>${sec.c}</p>`;
+            }
+        });
+        document.getElementById('prev-body').innerHTML = html;
+    }
+
+    // --- 3. DOCX Generation Logic ---
+    function generateWordDoc() {
+        const { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType } = docx;
+        const format = document.getElementById('formatSelect').value;
+        const isIEEE = format === 'IEEE';
+        const authors = getAuthorData();
+
+        // Data Helpers
+        const titleText = document.getElementById('title').value || "Untitled Research";
+        const abstractText = document.getElementById('abstract').value;
+        const keywordsText = document.getElementById('keywords').value;
+
+
+        const createPara = (text, size = 20) => new Paragraph({
+            children: [new TextRun({ text: text, font: "Times New Roman", size: size })],
+            alignment: isIEEE ? AlignmentType.JUSTIFIED : AlignmentType.LEFT,
+            spacing: { after: 200, line: isIEEE ? 240 : 360 }
+        });
+
+        const createHeading = (text) => new Paragraph({
+            text: isIEEE ? text.toUpperCase() : text,
+            heading: HeadingLevel.HEADING_1,
+            spacing: { before: 400, after: 200 },
+            alignment: isIEEE ? AlignmentType.CENTER : AlignmentType.LEFT
+        });
+
+        const docChildren = [];
+
+        // 1. Title
+        docChildren.push(new Paragraph({
+            children: [new TextRun({ text: titleText, bold: true, size: isIEEE ? 48 : 32, font: "Times New Roman" })],
+            alignment: isIEEE ? AlignmentType.CENTER : AlignmentType.LEFT,
+            spacing: { after: 100 }
+        }));
+        
+        // 2. Authors Block
+        if (authors.length > 0) {
+            if (isIEEE) {
+                // IEEE Names & Affiliations 
+                const nameRuns = [];
+                authors.forEach((a, i) => {
+                    nameRuns.push(new TextRun({ text: a.name, font: "Times New Roman", size: 22 }));
+                    if (i < authors.length - 1) {
+                        nameRuns.push(new TextRun({ text: "   ", font: "Times New Roman" })); // Spacer
+                    }
+                });
+
+                docChildren.push(new Paragraph({ children: nameRuns, alignment: AlignmentType.CENTER, spacing: { after: 50 } }));
+
+                const uniqueAffiliations = [...new Set(authors.map(a => a.aff))].join(' | ');
+                docChildren.push(new Paragraph({
+                    children: [new TextRun({ text: uniqueAffiliations, italics: true, size: 18, font: "Times New Roman" })],
+                    alignment: AlignmentType.CENTER,
+                    spacing: { after: 300 }
+                }));
+            } else {
+                // Springer/Standard
+                authors.forEach(auth => {
+                    docChildren.push(new Paragraph({
+                        children: [new TextRun({ text: auth.name, bold: true, size: 24, font: "Times New Roman" })],
+                        spacing: { after: 50 }
+                    }));
+                    docChildren.push(new Paragraph({
+                        children: [new TextRun({ text: auth.aff, size: 20, font: "Times New Roman" })],
+                        spacing: { after: 200 }
+                    }));
+                });
+            }
+        }
+        
+        // 3. Abstract & Keywords
+        docChildren.push(new Paragraph({
+            children: [
+                new TextRun({ text: isIEEE ? "Abstract—" : "Abstract: ", bold: true, font: "Times New Roman" }),
+                new TextRun({ text: abstractText, italics: isIEEE, font: "Times New Roman" })
+            ],
+            spacing: { after: 200 }
+        }));
+        
+        docChildren.push(new Paragraph({
+            children: [
+                new TextRun({ text: isIEEE ? "Keywords—" : "Keywords: ", bold: true, font: "Times New Roman" }),
+                new TextRun({ text: keywordsText, italics: isIEEE, font: "Times New Roman" })
+            ],
+            spacing: { after: 400 }
+        }));
+
+        // 4. Body Sections
+        const inputIds = ['intro', 'litReview', 'method', 'results', 'conclusion'];
+        const headers = ['1. Introduction', '2. Literature Review', '3. Methodology', '4. Results and Discussions', '5. Conclusion'];
+        
+        inputIds.forEach((id, index) => {
+            const content = document.getElementById(id).value;
+            if(content) {
+                docChildren.push(createHeading(headers[index]));
+                docChildren.push(createPara(content));
+            }
+        });
+
+        // 5. References
+        const refContent = document.getElementById('references').value;
+        if(refContent) {
+            docChildren.push(createHeading("References"));
+            
+            // Split references by line to make them into separate paragraphs
+            const references = refContent.split('\n').filter(r => r.trim() !== "");
+            references.forEach((ref, index) => {
+                const refText = isIEEE ? `[${index + 1}] ${ref.trim()}` : ref.trim();
+
+                docChildren.push(new Paragraph({
+                    children: [new TextRun({ text: refText, font: "Times New Roman", size: 20 })],
+                    alignment: isIEEE ? AlignmentType.JUSTIFIED : AlignmentType.LEFT,
+                    numbering: isIEEE ? undefined : { reference: "ref-list", level: 0 }, 
+                    spacing: { after: 100, line: isIEEE ? 240 : 360 }
+                }));
+            });
+        }
+
+        // Build Document
+        const doc = new Document({
+            sections: [{
+                properties: {
+                    column: { count: isIEEE ? 2 : 1, gap: 708 }
+                },
+                children: docChildren
+            }],
+            numbering: {
+                config: [{
+                    reference: "ref-list",
+                    levels: [
+                        {
+                            level: 0,
+                            format: "decimal",
+                            text: "%1.",
+                            alignment: AlignmentType.LEFT,
+                            style: {
+                                paragraph: {
+                                    indent: { left: 720, hanging: 360 }
+                                }
+                            }
+                        }
+                    ]
+                }]
+            }
+        });
+
+        Packer.toBlob(doc).then(blob => {
+            saveAs(blob, `${titleText.replace(/ /g,"_")}_${format}_Document.docx`);
+        });
+    }
+
+    // --- 4. PDF Export Functionality ---
+    function exportToPdf() {
+        // Triggers the browser's Print dialog, which offers "Save as PDF" as a destination.
+        window.print();
+    }
+
+    // Initialize the preview on load
+    document.addEventListener('DOMContentLoaded', () => {
+        updatePreview();
+    });
+</script>
+
+</body>
+</html>
